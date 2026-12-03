@@ -8,11 +8,6 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from backend import run_travel_agent
 
-# For using nestes_asyncio to allow nested event loops in Jupyter notebooks or other async environments
-import nest_asyncio
-
-nest_asyncio.apply()
-
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(
@@ -40,9 +35,9 @@ async def home(request: Request):
     return templates.TemplateResponse(request=request, name="index.html", context={})
 
 
-# API route to handle travel planning requests
+# API route to handle travel planning requests (sync def runs in FastAPI threadpool cleanly with asyncio.run)
 @app.post("/api/travel")
-async def travel_planner(request_data: TravelRequest):
+def travel_planner(request_data: TravelRequest):
     try:
         user_message = request_data.message.strip()
 
@@ -63,6 +58,7 @@ async def travel_planner(request_data: TravelRequest):
                 "answer": result["answer"],
                 "flight_results": result["flight_results"],
                 "hotel_results": result["hotel_results"],
+                "weather_results": result["weather_results"],
                 "itinerary": result["itinerary"],
                 "llm_calls": result["llm_calls"],
             }

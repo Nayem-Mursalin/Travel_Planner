@@ -1,31 +1,28 @@
 import asyncio
+import operator
 import os
-from dotenv import load_dotenv
-from typing import TypedDict, Annotated
-from langchain_core.messages import AnyMessage, HumanMessage, AIMessage, SystemMessage
-from langchain_groq import ChatGroq
-from langgraph.graph import StateGraph, START, END
+import uuid
+from typing import Annotated, TypedDict
 
-# from tools.tavily_tool import tavily_search
-# from tools.flight_tool import search_flights
+import psycopg
+from dotenv import load_dotenv
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage
+from langchain_groq import ChatGroq
+from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.graph import END, START, StateGraph
+from psycopg.rows import dict_row
+
 from mcp_client import (
-    tavily_mcp_search,
     aviation_mcp_call,
     extract_destination,
     forecast_mcp_search,
+    tavily_mcp_search,
     weather_mcp_search,
 )
-
-import operator
-import uuid
-import psycopg
-from psycopg.rows import dict_row
-from langgraph.checkpoint.postgres import PostgresSaver
 
 load_dotenv()
 
 
-# Function to get the database URL from environment variables
 def get_database_url():
     database_url = os.getenv("DATABASE_URL")
 
@@ -46,7 +43,7 @@ if not GROQ_API_KEY:
     raise ValueError("GROQ_API_KEY is missing. Please add it to your .env file.")
 
 
-# Initialize the ChatGroq model with the specified model name and API key
+# Initialize the ChatGroq model with a response token cap
 llm = ChatGroq(
     model="openai/gpt-oss-20b",
     api_key=GROQ_API_KEY,
@@ -60,63 +57,45 @@ class TravelState(TypedDict):
     user_query: str
     flight_results: str
     hotel_results: str
+    weather_results: str
     itinerary: str
     llm_calls: int
-    weather_results: str
 
 
-# Define the flight_agent function that takes a TravelState as input and returns flight results
-# def flight_agent(state: TravelState):
-#     query = state["user_query"]
-#     flight_data = search_flights(query)
+FLIGHT_AGENT_PROMPT = """You are a travel flight expert.
 
-#     return {
-#         "flight_results": flight_data,
-#         "messages": [AIMessage(content="Flight results fetched.")],
-#         "llm_calls": state.get("llm_calls", 0) + 1,
-#     }
+User Query: {query}
+Airport Information: {airport_data}
+Airline Information: {airline_data}
 
-# Flight Tool Router Prompt
-FLIGHT_AGENT_PROMPT = """
-You are a travel flight expert.
-
-User Query:
-{query}
-
-Airport Information:
-{airport_data}
-
-Airline Information:
-{airline_data}
-
-Generate:
-
-1. Likely departure airport
-2. Likely arrival airport
-3. Airlines serving this route
-4. Typical flight duration
-5. Estimated airfare range
-6. Peak season pricing warning
-7. Booking advice
-
-Return concise travel guidance.
-"""
+Provide concise bullet points (under 200 words) covering:
+1. Likely departure & arrival airports
+2. Airlines serving this route
+3. Typical flight duration
+4. Estimated airfare range
+5. Peak season pricing warning & booking advice"""
 
 
-# Flight Agent
+async def _fetch_aviation_context():
+    return await asyncio.gather(
+        aviation_mcp_call("list_airports"),
+        aviation_mcp_call("list_airlines"),
+    )
+
+
+async def _fetch_weather_context(city: str):
+    return await asyncio.gather(
+        weather_mcp_search(city),
+        forecast_mcp_search(city),
+    )
+
+
 def flight_agent(state: TravelState):
-    print("\nINSIDE FLIGHT AGENT\n")
-
     query = state["user_query"]
+    called_llm = False
 
     try:
-
-        airports = asyncio.run(aviation_mcp_call("list_airports"))
-
-        airlines = asyncio.run(aviation_mcp_call("list_airlines"))
-
-        print("\nAIRPORTS:", airports)
-        print("\nAIRLINES:", airlines)
+        airports, airlines = asyncio.run(_fetch_aviation_context())
 
         prompt = FLIGHT_AGENT_PROMPT.format(
             query=query,
@@ -130,61 +109,63 @@ def flight_agent(state: TravelState):
                 HumanMessage(content=prompt),
             ]
         )
-
+        called_llm = True
         flight_data = response.content
 
     except Exception as e:
-
         flight_data = f"Flight information unavailable: {str(e)}"
 
     return {
         "flight_results": flight_data,
-        "messages": [AIMessage(content="Flight recommendations generated")],
-        "llm_calls": state.get("llm_calls", 0) + 1,
+        "messages": [AIMessage(content="Flight recommendations generated.")],
+        "llm_calls": state.get("llm_calls", 0) + (1 if called_llm else 0),
     }
 
 
-# Define the hotel_agent function that takes a TravelState as input and returns hotel results
 def hotel_agent(state: TravelState):
     query = f"Best hotels for {state['user_query']}"
-    # hotel_results = tavily_search(query)
-    hotel_results = asyncio.run(tavily_mcp_search(query))
+
+    try:
+        hotel_results = asyncio.run(tavily_mcp_search(query))
+    except Exception as e:
+        hotel_results = f"Hotel information unavailable: {str(e)}"
 
     return {
         "hotel_results": hotel_results,
         "messages": [AIMessage(content="Hotel information fetched.")],
-        "llm_calls": state.get("llm_calls", 0) + 1,
+        "llm_calls": state.get("llm_calls", 0),
     }
 
 
 def weather_agent(state: TravelState):
+    called_llm = False
 
-    city = extract_destination(state["user_query"])
+    try:
+        city = extract_destination(state["user_query"])
+        called_llm = True
 
-    weather_data = asyncio.run(weather_mcp_search(city))
-
-    forecast_data = asyncio.run(forecast_mcp_search(city))
+        weather_data, forecast_data = asyncio.run(_fetch_weather_context(city))
+        weather_results = (
+            f"Destination City: {city}\n\n"
+            f"Current Weather:\n{weather_data}\n\n"
+            f"Forecast:\n{forecast_data}"
+        )
+    except Exception as e:
+        weather_results = f"Weather information unavailable: {str(e)}"
 
     return {
-        "weather_results": f"""
-        Current Weather:
-        {weather_data}
-
-        Forecast:
-        {forecast_data}
-        """,
-        "messages": [AIMessage(content="Weather information fetched")],
+        "weather_results": weather_results,
+        "messages": [AIMessage(content="Weather information fetched.")],
+        "llm_calls": state.get("llm_calls", 0) + (1 if called_llm else 0),
     }
 
 
-# Define the itinerary_agent function that takes a TravelState as input and returns a complete travel itinerary
 def itinerary_agent(state: TravelState):
-    prompt = f"""Create a complete travel itinerary.
+    prompt = f"""Create a practical, budget-aware, day-by-day travel itinerary (keep it concise and structured).
 User Query: {state['user_query']}
-Flight Results: {state['flight_results']}
-Hotel Results: {state['hotel_results']}
-Weather Results: {state['weather_results']}
-Make the itinerary practical, budget-aware, and easy to follow."""
+Flight Results: {state['flight_results'][:1200]}
+Hotel Results: {state['hotel_results'][:1800]}
+Weather Results: {state['weather_results'][:900]}"""
 
     response = llm.invoke(
         [
@@ -200,58 +181,26 @@ Make the itinerary practical, budget-aware, and easy to follow."""
     }
 
 
-# Define the final_agent function that takes a TravelState as input and generates a final travel response
 def final_agent(state: TravelState):
     final_prompt = f"""Generate the final travel response for the user.
 User Request: {state['user_query']}
-Flights: {state['flight_results']}
-Hotels: {state['hotel_results']}
-Itinerary: {state['itinerary']}
-Format the final answer beautifully using these sections:
+Flights: {state['flight_results'][:1000]}
+Hotels: {state['hotel_results'][:1200]}
+Weather: {state['weather_results'][:800]}
+Itinerary: {state['itinerary'][:2500]}
+
+Format the final answer cleanly in Markdown using these sections:
 1. Trip Summary
 2. Flight Information
 3. Hotel Suggestions
 4. Day-by-Day Itinerary
 5. Estimated Budget
-6. Final Recommendations
+6. Final Recommendations (include weather-aware packing & travel tips)
+
 Important:
 - Be clear and practical.
 - Mention that live flight API may not provide ticket prices if pricing is unavailable.
 - Keep the response useful for real travel planning."""
-
-    response = llm.invoke(
-        [
-            SystemMessage(
-                content="You are a professional AI travel booking assistant."
-            ),
-            HumanMessage(content=final_prompt),
-        ]
-    )
-
-    return {"messages": [response], "llm_calls": state.get("llm_calls", 0) + 1}
-
-
-# Define the final_agent function that takes a TravelState as input and generates a final travel response
-def final_agent(state: TravelState):
-    final_prompt = f"""
-Generate the final travel response for the user.
-User Request:{state['user_query']}
-Flights:{state['flight_results']}
-Hotels:{state['hotel_results']}
-Weather:{state['weather_results']}
-Itinerary:{state['itinerary']}
-Format the final answer beautifully using these sections:
-1. Trip Summary
-2. Flight Information
-3. Hotel Suggestions
-4. Day-by-Day Itinerary
-5. Estimated Budget
-6. Final Recommendations
-Important:
-- Be clear and practical.
-- Mention that live flight API may not provide ticket prices if pricing is unavailable.
-- Keep the response useful for real travel planning.
-"""
 
     response = llm.invoke(
         [
@@ -281,7 +230,7 @@ graph.add_edge("weather_agent", "itinerary_agent")
 graph.add_edge("itinerary_agent", "final_agent")
 graph.add_edge("final_agent", END)
 
-# PostgreSQL Check Point
+# PostgreSQL Checkpointer
 DATABASE_URL = get_database_url()
 
 _conn = psycopg.connect(DATABASE_URL, autocommit=True, row_factory=dict_row)
@@ -292,7 +241,7 @@ checkpointer.setup()
 travel_graph = graph.compile(checkpointer=checkpointer)
 
 
-# Fast API Function to run the travel agent with user input and an optional thread ID
+# FastAPI helper to run the travel agent with user input and an optional thread ID
 def run_travel_agent(user_input: str, thread_id: str | None = None):
     if not thread_id:
         thread_id = f"user_{uuid.uuid4().hex}"

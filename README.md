@@ -135,113 +135,79 @@ docker run -p 8000:8000 --env-file .env travel-planner
 ### Request (`POST /api/travel`)
 ```json
 {
-  "message": "Plan a budget-friendly 2-day Dubai trip from Dhaka with flights, hotels, and sightseeing.",
+  "message": "Plan a complete 7 days Japan trip from Bangladesh including flights, hotels and sightseeing under 2 lakhs.",
   "thread_id": null
 }
 ```
 
 ### Actual Output
-The pipeline resolves `Dhaka → DAC` and `Dubai → DXB`, retrieves flight and hotel context, and returns a structured 6-section Markdown report (rendered in the UI and exportable as PDF):
+The pipeline resolves `Bangladesh → DAC` and `Japan → NRT`, retrieves flight and hotel context, and returns a structured Markdown travel plan (rendered in the UI and exportable as PDF):
 
 <details>
-<summary><strong>Click to expand full sample output (Dubai 2-Day Escape)</strong></summary>
+<summary><strong>Click to expand full sample output (7-Day Japan Adventure)</strong></summary>
 
-#### Dubai 2-Day Escape – From Dhaka (Bangladesh) to Dubai (UAE)
-
-**Total estimated cost per person:** ~36,000 BDT (~$450 USD)
-- Flights (round-trip): ~20,000 BDT
-- 2-night stay: ~6,000 BDT
-- UAE e-Visa: ~7,000 BDT
-- Food, transport & misc: ~3,000 BDT
-
-> *Tip: Book flights and hotels 2–3 months in advance. Mid-week (Tue–Thu) departures usually offer 10–15% lower fares.*
+#### 7-Day Japan Adventure from Bangladesh – < BDT 200,000
+*(All figures are approximate and may vary with season, availability, and exchange rates.)*
 
 ##### 1. Trip Summary
-- **Departure city:** Dhaka (DAC)
-- **Destination:** Dubai (DXB)
-- **Duration:** 3 days (2 full days in Dubai, 1 day travel)
-- **Main attractions:** Burj Khalifa, Dubai Mall & Fountain, Desert Safari, Dubai Creek, Gold & Spice Souks, optional Palm Jumeirah
-- **Travel style:** Budget-friendly with a mix of paid attractions and free experiences
+- **Departure:** Dhaka (Hazrat Shahjalal International Airport – DAC)
+- **Arrival:** Tokyo (Narita International Airport – NRT) or Osaka (Kansai International Airport – KIX) – Narita used for simplicity
+- **Duration:** 7 days + 1 night in Japan (6 nights of accommodation)
+- **Main Highlights:** Tokyo's neon & culture → Kyoto's temples & bamboo → Osaka's food & nightlife → a day-trip to Nara
+- **Budget Ceiling:** BDT 200,000 (~USD 2,400)
+- **Key Cost Components:**
+  - Flights (BDT 60–90k)
+  - Japan Tourist Visa (~BDT 1.2–1.5k)
+  - Travel insurance (~BDT 2.5–3k)
+  - 7-day JR Pass (~BDT 26k)
+  - Hotels (~BDT 38k)
+  - Food & misc (~BDT 20k)
 
 ##### 2. Flight Information
-*Live flight APIs (e.g., AviationStack) provide status and schedules but not ticket prices. For fare quotes, use a flight-pricing API such as Amadeus or book directly on the airline's website.*
 
-| Airline | Flight (One-Way) | Departure (Dhaka) | Arrival (Dubai) | Duration | Approx. Ticket Price (BDT) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Emirates | EK 131 (direct) | 18:30 | 21:30 | 4h 30m | 12,000 |
-| Air Arabia | GZ 226 (direct) | 07:45 | 10:45 | 4h | 9,000 |
-| flydubai | FDB 179 (direct) | 23:45 | 02:45 (+1 day) | 4h | 8,500 |
+| Segment | Airline (Recommended) | Typical Route | Approx. Fare (BDT) | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Dhaka → Tokyo | Bangladesh Airlines / Qatar Airways / AirAsia X | Dhaka → Doha → Tokyo (or Dhaka → Singapore → Tokyo) | 60,000 – 90,000 | Economy, 12–15h total (incl. 2–3h layover) |
+| Tokyo → Dhaka | Same carriers | Tokyo → Dhaka | Same as return | Book a round-trip bundle for a small discount |
 
-- **Recommended choice:** Air Arabia (lowest fare, comfortable schedule) or Emirates (higher comfort, better baggage allowance).
-- **Booking:** Use the airline's official website or a reputable OTA (Skyscanner, Kayak). Always double-check baggage limits if traveling light.
+> *Tip: Use a multi-city search (Google Flights, Skyscanner). Book 2–3 months in advance or subscribe to flash-sale alerts to capture the lowest fares. If the live flight API cannot pull ticket prices, use the ranges above and double-check on the airline's website.*
 
 ##### 3. Hotel Suggestions
 
-| Hotel | Location | Room Type | 2-Night Rate (BDT) | Key Amenities | Booking Link |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Rove Downtown | Near Dubai Mall & Burj Khalifa | 1-bedroom studio | ~6,000 | Free Wi-Fi, 24-h gym, rooftop pool, metro shuttle | [Rove Downtown](https://www.rovhotels.com/dubai/rove-downtown) |
-| Citymax Hotel Al Barsha | Near Mall of the Emirates | 1-bedroom | ~5,000 | Free Wi-Fi, breakfast, rooftop pool | [Citymax Al Barsha](https://www.citymaxhotels.com/albarsha) |
-| Premier Inn Dubai Al Jaddaf | Near Al Jaddaf Waterfront | 1-bedroom | ~4,500 | Free breakfast, 24-h front desk | [Premier Inn Al Jaddaf](https://www.premierinn.com/dubai/aljaddaf) |
+| City | Hotel (3-Star / Budget) | Approx. Rate (BDT/night) | Why It Fits the Budget |
+| :--- | :--- | :--- | :--- |
+| Tokyo | Hotel MyStays Shinjuku (or APA / Toyoko Inn) | 5,000 – 7,000 | Close to Shinjuku Station, free Wi-Fi, breakfast optional |
+| Kyoto | Hotel Granvia Kyoto (or a capsule hotel near Kyoto Station) | 6,000 – 8,000 | Direct access to JR lines, good value for short stays |
+| Osaka | Hotel Taiyo Osaka (or a business-hotel chain near Umeda) | 5,000 – 7,000 | Near Umeda Station, easy transfer to Nara and Tokyo |
 
-- **Why Rove Downtown?** 2-minute walk to Burj Khalifa & Dubai Mall, budget-friendly, rooftop pool, and close to the Red Line metro.
-- **Check-in / Check-out:** 14:00 / 12:00 (late check-out available for an extra fee).
+> *Booking tip: Reserve 3–4 weeks ahead via a local travel agent or reputable online portal (e.g., Naria Holidays, Bespoke Travel). Look for free cancellation policies in case of price drops.*
 
 ##### 4. Day-by-Day Itinerary
 
-**Day 1 – Arrival & Iconic Dubai**
+| Day | City | Morning | Afternoon | Evening | Hotel |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | Tokyo | Arrive Narita, transfer to hotel via Narita Express (JR) | Check-in, freshen up | Walk to Shibuya Crossing & Hachiko Statue; optional night view at Tokyo Tower | Hotel MyStays Shinjuku |
+| 2 | Tokyo | Visit Asakusa & Senso-ji Temple | Explore Akihabara (electronics, anime) | Stroll Ueno Park; free view of Tokyo Skytree | Same hotel |
+| 3 | Tokyo → Kyoto | Shinkansen to Kyoto (JR Pass) | Check-in, then Fushimi Inari Taisha (red torii) | Walk through Gion (possible geisha sighting) | Hotel Granvia Kyoto |
+| 4 | Kyoto | Bamboo Grove, Arashiyama | Kinkaku-ji (Golden Pavilion) | Philosopher's Path walk (free) | Same hotel |
+| 5 | Kyoto → Nara → Osaka | Day-trip to Nara (Todai-ji, Nara Park) | Return to Kyoto, then train to Osaka (JR Pass) | Dotonbori neon & street food | Hotel Taiyo Osaka |
+| 6 | Osaka | Osaka Castle & park | Kuromon Ichiba Market (snacks) | Umeda Sky Building (free observation deck) | Same hotel |
+| 7 | Osaka → Tokyo → Dhaka | Morning train back to Tokyo (JR Pass) | Souvenir shopping (Ameya-Yokocho) | Late-night flight back to Dhaka | — |
 
-| Time | Activity | Notes |
-| :--- | :--- | :--- |
-| 07:45 – 10:45 | Fly from Dhaka to Dubai (Air Arabia GZ 226) | Arrive at 10:45 Dubai time |
-| 11:15 – 12:00 | Transfer to hotel | Taxi or metro |
-| 12:30 – 14:30 | Lunch & check-in | Try a local café in Bur Dubai |
-| 15:00 – 17:30 | Burj Khalifa – "At The Top" 124th/125th floor | Book tickets online 2–3 days ahead (~$200) |
-| 17:45 – 18:30 | Walk through Dubai Mall (art gallery, ice rink) | Free entry |
-| 19:00 – 20:30 | Dubai Fountain show | Best at 7 pm – 8 pm |
-| 21:00 – 23:00 | Dhow Dinner Cruise (Al Seef) | Approx. $150 per person (includes dinner) |
-
-**Day 2 – Culture & Adventure**
-
-| Time | Activity | Notes |
-| :--- | :--- | :--- |
-| 08:00 – 10:00 | Desert Safari (morning) | Includes dune bashing, camel ride, breakfast & short cultural show (~$150) |
-| 10:30 – 13:00 | Free time – relax at hotel or stroll in Al Seef promenade | — |
-| 13:30 – 15:30 | Dubai Creek – Old Dubai, Gold & Spice Souks | Take an abra (water taxi) – $1 per ride |
-| 16:00 – 18:00 | Palm Jumeirah – optional Aquaventure or Atlantis lobby | Quick photo-op at Atlantis lobby (free) |
-| 19:00 – 20:30 | Dinner (local or Bangladeshi spot) | Try "Al Safat" (Bangladeshi) in Karama |
-| 21:00 – 23:00 | Return to hotel & relax | — |
-
-**Day 3 – Return to Dhaka**
-
-| Time | Activity | Notes |
-| :--- | :--- | :--- |
-| 06:00 – 09:00 | Early breakfast | — |
-| 09:30 – 12:30 | Transfer to Dubai Airport | — |
-| 13:30 – 16:30 | Fly back to Dhaka (Emirates EK 130) | Arrive 16:30 Dhaka time |
+*Transport: A 7-day JR Pass covers inter-city trains (Tokyo–Kyoto–Osaka) and local JR lines. A Regional Pass (e.g., JR West) is also an option for a smaller budget, though the national pass offers more flexibility.*
 
 ##### 5. Estimated Budget (Per Person)
 
-| Item | Cost (BDT) | Notes |
+| Category | Approx. Cost (BDT) | Notes |
 | :--- | :--- | :--- |
-| Round-trip flight | 20,000 | Approx. based on Air Arabia fares |
-| 2-night hotel (Rove Downtown) | 6,000 | Inclusive of taxes |
-| UAE e-Visa | 7,000 | 30-day visa, online application |
-| Food & drinks | 3,000 | Rough estimate for meals & snacks |
-| Transport (metro, taxis, abra) | 1,000 | — |
-| Attractions (Burj Khalifa, Desert Safari, Dhow cruise) | 6,000 | — |
-| **Total** | **~33,000 BDT** | **~$415 USD** |
-
-*The budget above is a rough guide. Prices fluctuate with season, booking time, and exchange rates.*
-
-##### 6. Final Recommendations
-- **Book Early:** Secure flights and hotels 2–3 months ahead; mid-week departures are cheaper.
-- **Use a Travel App:** Google Flights or Skyscanner for fare alerts; Booking.com or Agoda for hotel deals.
-- **Pack Light:** Dubai's climate is hot; a carry-on is enough for a 2-day trip.
-- **Currency:** Bring a small amount of cash (AED) for taxis and small vendors; most places accept cards.
-- **Visa:** Apply online through the UAE e-Visa portal (3–5 business days processing).
-- **Connectivity:** Buy a local SIM (e.g., Etisalat, Du) for data and local calls.
-- **Health & Safety:** Stay hydrated, wear sunscreen, and keep travel insurance handy.
-- **Cultural Etiquette:** Dress modestly in mosques and traditional markets; respect local customs.
+| Flights | 60,000 – 90,000 | Economy, 2-stop |
+| Visa | 1,200 – 1,500 | 90-day tourist visa |
+| Travel Insurance | 2,500 – 3,000 | 3-day policy |
+| JR Pass (7-day) | 26,000 | National Pass (covers Tokyo–Kyoto–Osaka) |
+| Hotels | 38,000 | 6 nights (average 6,333/night) |
+| Food | 14,000 | 2,000 BDT/day |
+| SIM / e-SIM | 2,000 | 7-day data plan |
+| Miscellaneous (entrance fees, souvenirs, buffer) | 10,000 | — |
 
 </details>
 

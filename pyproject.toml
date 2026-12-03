@@ -1,7 +1,7 @@
 [project]
 name = "travel-planner"
-version = "0.1.0"
-description = "Add your description here"
+version = "1.0.0"
+description = "Stateful multi-agent AI travel planner built with LangGraph, MCP, FastAPI, Groq, and PostgreSQL."
 readme = "README.md"
 authors = [
     { name = "Nayem Mursalin", email = "nayem@Nayems-MacBook-Pro-M1-7.local" }

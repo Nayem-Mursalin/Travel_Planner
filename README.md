@@ -1,10 +1,11 @@
-# AI Multi-Agent Travel Planner
+# AI Multi-Agent Travel Planner (MCP + LangGraph)
 
-**A stateful multi-agent travel planning application built with LangGraph, FastAPI, Groq, and PostgreSQL that orchestrates live flight lookup, real-time hotel search, and structured itinerary generation.**
+**A stateful multi-agent travel planning application built with LangGraph, Model Context Protocol (MCP), FastAPI, Groq, and PostgreSQL that orchestrates flight guidance, real-time hotel search, weather forecasts, and structured itinerary generation.**
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-46E3B7?style=for-the-badge&logo=render&logoColor=000)](https://travel-planner-5c33.onrender.com)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-1.2-1C3C3C?style=for-the-badge)](https://github.com/langchain-ai/langgraph)
+[![MCP](https://img.shields.io/badge/MCP-Multi--Server-6E56CF?style=for-the-badge)](https://modelcontextprotocol.io/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.136-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Checkpointing-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
@@ -18,61 +19,62 @@
 
 ### The Problem
 Using a single-prompt LLM chatbot for travel planning breaks down in predictable ways:
-- **Stale or hallucinated logistics:** Base LLMs lack access to live flight schedules and current hotel options, often fabricating flight numbers, airports, or outdated listings.
-- **Unstructured, monolithic reasoning:** Asking one prompt to parse travel geography, look up logistics, plan a day-by-day schedule, and format a final report produces inconsistent output and makes failures hard to isolate.
+- **Stale or hallucinated logistics:** Base LLMs lack access to live aviation data, current hotel listings, and real-time weather forecasts, often fabricating outdated or inaccurate travel details.
+- **Tightly coupled tool integrations:** Hardcoding custom wrappers for every third-party API makes multi-tool agents brittle and difficult to extend.
+- **Unstructured, monolithic reasoning:** Asking one prompt to gather logistics, check weather, plan a day-by-day schedule, and format a final report produces inconsistent output and makes failures hard to isolate.
 - **No persistent execution state:** Stateless chat wrappers discard execution checkpoints across requests.
 
 ### The Solution
-This project decomposes trip planning into a **deterministic, stateful LangGraph pipeline** backed by specialized tool nodes and PostgreSQL checkpointing. Instead of relying on a single LLM call, user queries flow through dedicated stages for **NLP-to-IATA flight resolution**, **live hotel retrieval**, **budget-aware itinerary synthesis**, and **structured report formatting**—exposed via a FastAPI backend and a responsive web interface with client-side PDF export.
+This project decomposes trip planning into a **deterministic, stateful 5-node LangGraph pipeline** connected to external data sources through the **Model Context Protocol (MCP)** and persisted with **PostgreSQL checkpointing**. User queries flow through dedicated stages for **aviation MCP guidance**, **Tavily MCP hotel retrieval**, **custom FastMCP weather forecasting**, **budget-aware itinerary synthesis**, and **structured report formatting**—exposed via a FastAPI backend and a responsive web interface with client-side PDF export.
 
 ---
 
 ## System Architecture & Workflow
 
-The core orchestration is a compiled LangGraph `StateGraph` (`TravelState`) persisted with `PostgresSaver`. Each request executes through four specialized nodes in sequence:
+The system runs **5 specialized agents sequentially** inside a LangGraph `StateGraph` (`TravelState`). External data is fetched through three **MCP servers** via `MultiServerMCPClient`, and graph state is checkpointed in **PostgreSQL** (`PostgresSaver`) per `thread_id`:
 
 ```mermaid
 flowchart LR
-    U["Web UI / API Client\nPOST /api/travel"] --> API["FastAPI\napp.py"]
-    API --> G["LangGraph StateGraph\nPostgresSaver (thread_id)"]
+    U([User]) --> API[FastAPI]
+    API --> F[Flight Agent]
+    F --> H[Hotel Agent]
+    H --> W[Weather Agent]
+    W --> I[Itinerary Agent]
+    I --> R[Final Agent]
+    R --> O([Travel Plan])
 
-    subgraph Pipeline["Multi-Agent Execution Pipeline"]
-        direction LR
-        S((START)) --> F["1. flight_agent\nNLP → IATA + AviationStack"]
-        F --> H["2. hotel_agent\nTavily Web Search"]
-        H --> I["3. itinerary_agent\nGroq LLM Synthesis"]
-        I --> R["4. final_agent\n6-Section Report Formatter"]
-        R --> E((END))
-    end
-
-    G --> S
-    E --> DB[("PostgreSQL\nCheckpoint Store")]
-    E --> API
+    F -.- M1[AviationStack MCP]
+    H -.- M2[Tavily MCP]
+    W -.- M3[Weather FastMCP]
+    R -.- DB[(PostgreSQL)]
 ```
 
+### Agents & Responsibilities
+
+| Stage | Node | Role & Data Source |
+| :--- | :--- | :--- |
+| 1 | `flight_agent` | Fetches airport and airline reference data concurrently from **AviationStack MCP** (`list_airports`, `list_airlines` via `asyncio.gather`) and synthesizes concise flight guidance with Groq (`openai/gpt-oss-20b`). |
+| 2 | `hotel_agent` | Queries the remote **Tavily MCP** server (`tavily_search`, `max_results=3`) for destination accommodations and formats/truncates snippets (`≤1,800` chars). |
+| 3 | `weather_agent` | Extracts the destination's primary city, then concurrently fetches current weather and a 5-step forecast from the custom **Weather FastMCP** server (`OpenWeatherMap`). |
+| 4 | `itinerary_agent` | Combines capped flight, hotel, and weather context into a practical, budget-aware, day-by-day itinerary via Groq. |
+| 5 | `final_agent` | Consolidates all state fields into a structured 6-section Markdown report (`Trip Summary`, `Flight Information`, `Hotel Suggestions`, `Day-by-Day Itinerary`, `Estimated Budget`, and weather-aware `Final Recommendations`). |
+
 ### Shared Graph State (`TravelState`)
-Every node reads from and writes to a strongly typed `TypedDict` state:
+Every node reads from and writes only its own fields in a strongly typed `TypedDict` state:
 - `messages`: Append-only message history (`Annotated[list[AnyMessage], operator.add]`)
 - `user_query`: Original natural-language trip request
-- `flight_results`: Formatted live flight status/schedule output from AviationStack
-- `hotel_results`: Top web search snippets for accommodations from Tavily
-- `itinerary`: Drafted day-by-day, budget-aware travel itinerary
-- `llm_calls`: Step/invocation counter tracked across the graph run
-
-### Stage-by-Stage Execution
-1. **`flight_agent`** — Extracts origin and destination from free-form text (e.g., *"7 days Japan trip from Bangladesh"*), resolves locations to 3-letter IATA codes, and queries the AviationStack API for live flight data.
-2. **`hotel_agent`** — Queries the Tavily Search API (`max_results=5`) for destination-specific accommodations and trims snippets to concise 300-character summaries to keep downstream LLM context tight.
-3. **`itinerary_agent`** — Invokes Groq (`ChatGroq` with `openai/gpt-oss-20b`) using the retrieved flight and hotel context to build a practical, budget-conscious itinerary.
-4. **`final_agent`** — Consolidates all state fields into a consistent 6-section Markdown travel brief (`Trip Summary`, `Flight Information`, `Hotel Suggestions`, `Day-by-Day Itinerary`, `Estimated Budget`, and `Final Recommendations`).
+- `flight_results`, `hotel_results`, `weather_results`: Outputs from the three MCP-backed data nodes
+- `itinerary`: Drafted day-by-day travel itinerary
+- `llm_calls`: Accurate count of LLM invocations across the run
 
 ---
 
 ## Key Engineering Highlights
 
-- **Custom NLP-to-IATA Resolution Engine:** Parses natural-language route patterns (`from X to Y`, `to Y from X`, direct 3-letter IATA codes, global flight queries, and fallback location extraction) and maps countries, aliases, and cities to primary airports using `airportsdata`, `pycountry`, and a weighted airport-scoring fallback (prioritizing international and capital airports).
+- **Multi-Server MCP Architecture (`langchain-mcp-adapters` + `FastMCP`):** Integrates three heterogeneous MCP servers under a single `MultiServerMCPClient`—remote `streamable_http` (**Tavily**), external `stdio` via `uvx` (**AviationStack MCP**), and a custom-built Python **FastMCP** server (`custom_weather_mcp_server.py`)—with one-time tool discovery/caching (`initialize_mcp`) and cross-platform `sys.executable` / `Path` resolution.
+- **Token-Budget Guardrails & Concurrent MCP Calls:** Prevents LLM TPM rate-limit (`413`) failures through response token caps (`max_tokens=1500`), Tavily MCP payload parsing/truncation, and explicit context slicing before synthesis prompts, while running independent MCP calls concurrently via `asyncio.gather`.
 - **PostgreSQL State Checkpointing:** Integrates `langgraph-checkpoint-postgres` (`PostgresSaver`) over `psycopg` with automatic `sslmode=require` enforcement for hosted PostgreSQL databases (such as Render) and per-session `thread_id` tracking persisted in browser `localStorage`.
-- **Resilient API & Error Handling:** Gracefully handles missing API keys, network timeouts (`timeout=30`), invalid JSON responses, and empty live-flight results—explicitly communicating API limitations (e.g., AviationStack providing live status rather than fare pricing) instead of letting the LLM hallucinate ticket prices.
-- **Production-Ready FastAPI Service:** Exposes validated Pydantic endpoints (`POST /api/travel`, `GET /health`, `GET /`) served by Uvicorn and containerized with a slim Python 3.11 `Dockerfile`.
+- **Resilient Error Handling & Production FastAPI Service:** Wraps external MCP/API stages in per-agent `try/except` fallbacks, validates OpenWeather HTTP status/schemas, serves `POST /api/travel` via FastAPI's threadpool without blocking Uvicorn's event loop, and ships with a Python 3.11 `Dockerfile` pre-configured with `uv` for `uvx` MCP execution.
 - **Interactive Web Interface:** Renders Markdown responses via `marked.js`, provides one-click copy and formatted A4 PDF export (`html2pdf.js`), quick-prompt presets, and keyboard submission (`Ctrl + Enter`).
 
 ---
@@ -81,8 +83,8 @@ Every node reads from and writes to a strongly typed `TypedDict` state:
 
 ### Prerequisites
 - Python **3.11+**
-- [`uv`](https://docs.astral.sh/uv/) package manager
-- API keys for **Groq**, **Tavily**, and **AviationStack**
+- [`uv`](https://docs.astral.sh/uv/) package manager (also provides `uvx` for running `aviationstack-mcp`)
+- API keys for **Groq**, **Tavily**, **AviationStack**, and **OpenWeatherMap**
 - A **PostgreSQL** database URL (local or hosted, e.g., Render / Neon / Supabase)
 
 ### 1. Clone the Repository
@@ -107,10 +109,8 @@ Create a `.env` file in the project root:
 GROQ_API_KEY=your_groq_api_key
 TAVILY_API_KEY=your_tavily_api_key
 AVIATIONSTACK_API_KEY=your_aviationstack_api_key
+OPENWEATHER_API_KEY=your_openweather_api_key
 DATABASE_URL=postgresql://user:password@host:5432/dbname
-
-# Optional: Default origin airport IATA code when only a destination is specified (defaults to DAC)
-DEFAULT_ORIGIN_IATA=DAC
 ```
 
 > **Note:** If `DATABASE_URL` does not include `sslmode=`, the application automatically appends `sslmode=require`. For local PostgreSQL instances without SSL, explicitly append `?sslmode=disable` to your `DATABASE_URL`.
@@ -141,7 +141,7 @@ docker run -p 8000:8000 --env-file .env travel-planner
 ```
 
 ### Actual Output
-The pipeline resolves `Bangladesh → DAC` and `Japan → NRT`, retrieves flight and hotel context, and returns a structured Markdown travel plan (rendered in the UI and exportable as PDF):
+The pipeline gathers aviation, hotel, and destination weather context across the three MCP servers and returns a structured Markdown travel plan (rendered in the UI and exportable as PDF):
 
 <details>
 <summary><strong>Click to expand full sample output (7-Day Japan Adventure)</strong></summary>
@@ -215,12 +215,12 @@ The pipeline resolves `Bangladesh → DAC` and `Japan → NRT`, retrieves flight
 
 ## Future Roadmap
 
-- **Parallel Tool Execution:** Run `flight_agent` and `hotel_agent` concurrently via LangGraph fan-out/fan-in branches to cut end-to-end latency.
-- **Live Fare Pricing Integration:** Integrate a flight-pricing API (e.g., Amadeus) alongside AviationStack to return real-time ticket fares and multi-leg pricing.
+- **Parallel Agent Branches:** Run `flight_agent`, `hotel_agent`, and `weather_agent` concurrently via LangGraph fan-out/fan-in branches to cut end-to-end latency.
+- **Live Fare Pricing Integration:** Integrate a flight-pricing API or MCP server (e.g., Amadeus) alongside AviationStack to return real-time ticket fares and multi-leg pricing.
 - **True Multi-Turn Conversational Memory:** Pass prior checkpointed `messages` into the synthesis prompts so users can iteratively refine itineraries (e.g., *"Swap Day 4 to Nikko"* or *"Lower hotel budget"*).
 - **Streaming Responses (SSE):** Stream intermediate agent progress and token output to the frontend so users see live stage updates instead of waiting for full graph completion.
 - **Connection Pooling & Async DB Driver:** Replace the single synchronous `psycopg.connect` instance with `AsyncPostgresSaver` and `psycopg_pool` for higher concurrency under production load.
-- **Automated Test Suite:** Add unit tests for IATA route parsing (`tools/flight_tool.py`) and integration tests with mocked external APIs.
+- **Automated Test Suite:** Add unit and integration tests covering MCP tool mocking, output truncation, weather server error paths, and route parsing.
 
 ---
 

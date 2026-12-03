@@ -1,7 +1,24 @@
-# Environment
-.venv
+# Secrets & Environment
+.env
+.env.*
+.venv/
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Git & OS
+.git/
+.gitignore
+.DS_Store
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Local test scratch files
+test.py
+mcp_client_test.py

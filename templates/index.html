@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
 
@@ -22,7 +23,7 @@
 
         <section class="hero-section">
             <div class="badge">
-                ✈️ Travel Planner — A Multi-Agent Travel Planner with LangGraph & MCP
+                ✈️ Travel Planner - A Multi-Agent Travel Planner with LangGraph & MCP
             </div>
 
             <h1>
@@ -30,7 +31,8 @@
             </h1>
 
             <p>
-                Search flights, discover hotels, and generate a complete travel itinerary using a multi-agent LangGraph system.
+                Get flight guidance, discover hotels, check destination weather, and generate a complete travel
+                itinerary using a multi-agent LangGraph &amp; MCP system.
             </p>
         </section>
 
@@ -51,10 +53,8 @@
             </div>
 
             <div class="input-area">
-                <textarea
-                    id="userInput"
-                    placeholder="Plan a complete 7 days Japan trip including flights, hotels and sightseeing under 2 lakhs..."
-                ></textarea>
+                <textarea id="userInput"
+                    placeholder="Plan a complete 7 days Japan trip including flights, hotels and sightseeing under 2 lakhs..."></textarea>
 
                 <button id="sendBtn" onclick="sendMessage()">
                     <span id="btnText">Generate Plan</span>
@@ -63,15 +63,18 @@
             </div>
 
             <div class="quick-prompts">
-                <button onclick="setPrompt('Plan a complete 7 days Japan trip from Bangladesh including flights, hotels and sightseeing under 2 lakhs.')">
+                <button
+                    onclick="setPrompt('Plan a complete 7 days Japan trip from Bangladesh including flights, hotels and sightseeing under 2 lakhs.')">
                     Japan Trip
                 </button>
 
-                <button onclick="setPrompt('Plan a 5 days Dubai trip from Dhaka with flights, hotels and sightseeing.')">
+                <button
+                    onclick="setPrompt('Plan a 5 days Dubai trip from Dhaka with flights, hotels and sightseeing.')">
                     Dubai Trip
                 </button>
 
-                <button onclick="setPrompt('Plan a 7 days Thailand trip from Bangladesh with budget hotels and sightseeing.')">
+                <button
+                    onclick="setPrompt('Plan a 7 days Thailand trip from Bangladesh with budget hotels and sightseeing.')">
                     Thailand Trip
                 </button>
 
@@ -113,7 +116,7 @@
     </main>
 
     <footer>
-        Built with FastAPI, LangGraph, Groq, PostgreSQL, Tavily and AviationStack
+        Built with FastAPI, LangGraph, MCP, Groq, PostgreSQL, Tavily, AviationStack and OpenWeatherMap
     </footer>
 
     <!-- Markdown Renderer -->
@@ -126,4 +129,5 @@
     <script src="/static/script.js"></script>
 
 </body>
+
 </html>

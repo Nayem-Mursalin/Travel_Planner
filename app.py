@@ -12,7 +12,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(
     title="Travel_Planner",
-    description="LangGraph Multi-Agent Travel Planner with FastAPI Frontend",
+    description="Multi-Agent AI Travel Planner powered by LangGraph, MCP, and FastAPI",
     version="1.0.0",
 )
 

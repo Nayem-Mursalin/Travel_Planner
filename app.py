@@ -8,6 +8,11 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from backend import run_travel_agent
 
+# For using nestes_asyncio to allow nested event loops in Jupyter notebooks or other async environments
+import nest_asyncio
+
+nest_asyncio.apply()
+
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(

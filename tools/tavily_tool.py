@@ -1,26 +1,28 @@
-from tavily import TavilyClient
-import os
-from dotenv import load_dotenv
+### I was used Before MCP. Now Everything is in mcp tool
 
-load_dotenv()
+# from tavily import TavilyClient
+# import os
+# from dotenv import load_dotenv
 
-client = TavilyClient(api_key=os.getenv("TAVILY_API_KEY"))
+# load_dotenv()
+
+# client = TavilyClient(api_key=os.getenv("TAVILY_API_KEY"))
 
 
-def tavily_search(query):
-    response = client.search(query=query, max_results=5)
+# def tavily_search(query):
+#     response = client.search(query=query, max_results=5)
 
-    results = []
+#     results = []
 
-    for i, r in enumerate(response["results"], 1):
-        title = r.get("title", "Unknown")
-        url = r.get("url", "")
-        snippet = r.get("content", "").strip()
+#     for i, r in enumerate(response["results"], 1):
+#         title = r.get("title", "Unknown")
+#         url = r.get("url", "")
+#         snippet = r.get("content", "").strip()
 
-        # Keep only the first 300 characters
-        if len(snippet) > 300:
-            snippet = snippet[:300].rsplit(" ", 1)[0] + "..."
+#         # Keep only the first 300 characters
+#         if len(snippet) > 300:
+#             snippet = snippet[:300].rsplit(" ", 1)[0] + "..."
 
-        results.append(f"{i}. **{title}**\n   {url}\n   {snippet}")
+#         results.append(f"{i}. **{title}**\n   {url}\n   {snippet}")
 
-    return "\n\n".join(results)
+#     return "\n\n".join(results)

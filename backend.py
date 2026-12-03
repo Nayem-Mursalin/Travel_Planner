@@ -1,11 +1,15 @@
+import asyncio
 import os
 from dotenv import load_dotenv
 from typing import TypedDict, Annotated
 from langchain_core.messages import AnyMessage, HumanMessage, AIMessage, SystemMessage
 from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, START, END
-from tools.tavily_tool import tavily_search
-from tools.flight_tool import search_flights
+
+# from tools.tavily_tool import tavily_search
+# from tools.flight_tool import search_flights
+from mcp_client_test import tavily_mcp_search
+
 import operator
 import uuid
 import psycopg
@@ -65,7 +69,8 @@ def flight_agent(state: TravelState):
 # Define the hotel_agent function that takes a TravelState as input and returns hotel results
 def hotel_agent(state: TravelState):
     query = f"Best hotels for {state['user_query']}"
-    hotel_results = tavily_search(query)
+    # hotel_results = tavily_search(query)
+    hotel_results = asyncio.run(tavily_mcp_search(query))
 
     return {
         "hotel_results": hotel_results,
